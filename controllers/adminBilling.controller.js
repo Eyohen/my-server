@@ -460,7 +460,6 @@ exports.sendDocument = async (req, res) => {
       taxRate = 0,
       notes = '',
       items = [],
-      deliveryEmail,
     } = req.body;
 
     if (!['invoice', 'receipt'].includes(type)) {
@@ -471,10 +470,6 @@ exports.sendDocument = async (req, res) => {
     }
     if (!documentNumber?.trim()) {
       return res.status(400).json({ success: false, message: 'Document number is required' });
-    }
-    const deliveryOverride = typeof deliveryEmail === 'string' ? deliveryEmail.trim() : '';
-    if (deliveryOverride && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(deliveryOverride)) {
-      return res.status(400).json({ success: false, message: 'deliveryEmail must be a valid email address' });
     }
     if (!Array.isArray(items) || items.length === 0 || items.some((item) => !billableServices.has(item.description) || Number(item.quantity) <= 0 || Number(item.rate) < 0)) {
       return res.status(400).json({ success: false, message: 'Every line item needs a valid service, positive quantity, and valid rate' });
@@ -617,7 +612,7 @@ exports.sendDocument = async (req, res) => {
     let result;
     try {
       result = await emailService.sendEmail({
-        to: deliveryOverride || recipientEmail.trim(),
+        to: recipientEmail.trim(),
         subject: `${label} ${resolvedDocumentNumber} from Spilight`,
         html,
         text: `${label} ${resolvedDocumentNumber} for ${recipientName.trim()}. ${type === 'invoice' ? 'Amount due' : 'Total paid'}: ${formatDocumentMoney(total, normalizedCurrency)}.`,
@@ -638,7 +633,7 @@ exports.sendDocument = async (req, res) => {
 
     return res.json({
       success: true,
-      message: `${label} sent to ${deliveryOverride || recipientEmail.trim()}${savedInvoice || savedReceipt ? ' and added to billing' : ''}`,
+      message: `${label} sent to ${recipientEmail.trim()}${savedInvoice || savedReceipt ? ' and added to billing' : ''}`,
       data: {
         documentNumber: resolvedDocumentNumber,
         ...(savedInvoice ? { invoice: formatInvoice(savedInvoice) } : {}),
